@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#f29a4a">
 <title>Luna's Run</title>
-<meta name="claude:search" content="A cheerful 3D mobile runner game about Luna, a soft plush-toy rhino trotting away from the camera along a dusty track through a realistic African savanna at golden hour. Tap to jump over rocks and leap for butterflies, and switch between three lanes to dodge menacing masked poachers. Rolling grassland, acacia trees, termite mounds, distant mountains and a sunset sky, in the style of an endless runner like Temple Run.">
+<meta name="claude:search" content="A cheerful 3D mobile runner game about Luna, a soft plush-toy rhino trotting away from the camera along a dusty track through a realistic African savanna at golden hour. Tap to jump over rocks and leap for butterflies, and switch between three lanes to dodge menacing masked poachers. Chickens and warthogs scatter off the path as she approaches. Rolling grassland, acacia trees, termite mounds, distant mountains and a sunset sky, in the style of an endless runner like Temple Run.">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#f29a4a;touch-action:none;-webkit-user-select:none;user-select:none;font-family:Fredoka,"Trebuchet MS",Verdana,sans-serif}
@@ -82,6 +82,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
         <li><b>JUMP</b> (or tap or swipe up) to hop over rocks and leap for butterflies: +10 each, more for a streak.</li>
         <li><b>LEFT / RIGHT</b> (or swipe) to change lanes. Poachers are too tall to jump, so get out of their way! A flashing red <b>!</b> shows which lane they are coming down.</li>
         <li>Grab a green ranger badge for an extra heart.</li>
+        <li>Chickens and warthogs wander onto the path, but they scatter out of Luna's way.</li>
         <li>Keyboard: Space or Up = jump, Left / Right arrows = change lane, P = pause.</li>
       </ul>
     </details>
@@ -424,6 +425,49 @@ const starG=(()=>{const sh=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?0
   const g=new THREE.ExtrudeGeometry(sh,{depth:0.06,bevelEnabled:false});g.translate(0,0,-0.03);return g})();
 const starM=Std('#ffd93a',{emissive:'#c9a000',emissiveIntensity:.6,metalness:.5,roughness:.3});
 
+/* ================= chickens and warthogs ================= */
+const chW=Std('#f4f1ea'),chBr=Std('#a3582b'),chK=Std('#2b2723'),chRed=Std('#d8261e',{roughness:.6}),chY=Std('#efae1e',{roughness:.6}),eyeK=Std('#0a0a0a',{roughness:.3});
+const gLeg=new THREE.CylinderGeometry(0.014,0.014,0.2,5),gBeak=new THREE.ConeGeometry(0.028,0.08,6),gTailF=new THREE.ConeGeometry(0.05,0.2,6),gTiny=new THREE.SphereGeometry(1,8,6);
+function makeChicken(){
+  const v=Math.random(),bm=v<.45?chW:v<.8?chBr:chK;
+  const g=new THREE.Group(),b=new THREE.Group();g.add(b);
+  mk(gS,bm,b,0,0.32,0.02).scale.set(0.16,0.15,0.21);
+  const hd=new THREE.Group();hd.position.set(0,0.44,-0.14);b.add(hd);
+  mk(gTiny,bm,hd,0,0.07,-0.02,false).scale.setScalar(0.085);
+  const bk=mk(gBeak,chY,hd,0,0.06,-0.12,false);bk.rotation.x=-Math.PI/2;
+  for(let i=0;i<3;i++)mk(gTiny,chRed,hd,0,0.155+(i===1?0.015:0),-0.06+i*0.035,false).scale.set(0.018,0.032,0.022);
+  mk(gTiny,chRed,hd,0,0.0,-0.09,false).scale.set(0.02,0.035,0.02);
+  for(const sd of [-1,1])mk(gTiny,eyeK,hd,sd*0.065,0.09,-0.06,false).scale.setScalar(0.014);
+  for(let i=-1;i<=1;i++){const t=mk(gTailF,bm,b,i*0.04,0.44,0.2,false);t.rotation.set(-0.5,0,i*0.3)}
+  const w=[];for(const sd of [-1,1]){const p=new THREE.Group();p.position.set(sd*0.14,0.37,0);b.add(p);mk(gTiny,bm,p,0,-0.05,0.02,false).scale.set(0.035,0.09,0.14);w.push(p)}
+  const legsC=[];for(const sd of [-1,1]){const p=new THREE.Group();p.position.set(sd*0.06,0.2,0.02);b.add(p);mk(gLeg,chY,p,0,-0.1,0,false);mk(gTiny,chY,p,0,-0.2,-0.03,false).scale.set(0.035,0.01,0.05);legsC.push(p)}
+  return {g,b,hd,w,legs:legsC};
+}
+const whB=Std('#8a7260',{map:furTex}),whD=Std('#2e241c'),whS=Std('#9a7c6e',{roughness:.8}),whT=Std('#efe6d2',{roughness:.5});
+const gSpike=new THREE.ConeGeometry(0.03,0.16,5),gWLeg=new THREE.CylinderGeometry(0.05,0.04,0.38,6),gTusk=new THREE.ConeGeometry(0.025,0.2,6),gSnout=new THREE.CylinderGeometry(0.11,0.12,0.12,12);
+function makeWarthog(sc){
+  const g=new THREE.Group(),b=new THREE.Group();g.add(b);
+  mk(gS,whB,b,0,0.56,0.05).scale.set(0.3,0.29,0.55);
+  const hd=new THREE.Group();hd.position.set(0,0.55,-0.48);b.add(hd);
+  mk(gS,whB,hd,0,0,-0.1,false).scale.set(0.2,0.19,0.3);
+  const sn=mk(gSnout,whS,hd,0,-0.06,-0.38,false);sn.rotation.x=Math.PI/2;
+  for(const sd of [-1,1]){
+    mk(gTiny,whD,hd,sd*0.045,-0.06,-0.445,false).scale.set(0.025,0.03,0.01);
+    const tk=mk(gTusk,whT,hd,sd*0.11,-0.02,-0.32,false);tk.rotation.set(-0.5,0,-sd*0.6);
+    mk(gTiny,whB,hd,sd*0.19,0.0,-0.18,false).scale.set(0.04,0.05,0.04);
+    mk(gTiny,eyeK,hd,sd*0.15,0.08,-0.12,false).scale.setScalar(0.022);
+    const er=mk(gSpike,whB,hd,sd*0.13,0.18,0.02,false);er.scale.set(1.6,0.9,0.8);er.rotation.z=-sd*0.5;
+  }
+  for(let i=0;i<8;i++){const sp=mk(gSpike,whD,b,0,0.86-Math.abs(i-2)*0.012,-0.42+i*0.1,false);sp.rotation.x=0.5}
+  const legsW=[];
+  for(const [x,z] of [[-0.16,-0.3],[0.16,-0.3],[-0.16,0.35],[0.16,0.35]]){const p=new THREE.Group();p.position.set(x,0.38,z);b.add(p);mk(gWLeg,whB,p,0,-0.19,0,false);legsW.push(p)}
+  const tail=new THREE.Group();tail.position.set(0,0.62,0.58);b.add(tail);
+  mk(new THREE.CylinderGeometry(0.012,0.016,0.38,5),whD,tail,0,0.19,0,false);
+  mk(gTiny,whD,tail,0,0.4,0,false).scale.set(0.035,0.07,0.035);
+  g.scale.setScalar(sc);
+  return {g,b,hd,legs:legsW,tail};
+}
+
 /* ================= dust ================= */
 const dustTex=canvasTex(64,(g,s)=>{const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,s,s)});
 const parts=[];
@@ -450,6 +494,8 @@ const sCatch=()=>{tone(880,1100,.1,'sine',.14);tone(1320,1600,.14,'sine',.12,.08
 const sHit=()=>tone(220,55,.35,'sawtooth',.13);
 const sWarn=()=>{tone(760,760,.07,'square',.05);tone(760,760,.07,'square',.05,.12)};
 const sGrowl=()=>{tone(110,70,.5,'sawtooth',.09);tone(116,72,.5,'sawtooth',.07,.02)};
+const sCluck=()=>{for(let i=0;i<3;i++){const f=R(650,980);tone(f,f*0.65,.07,'square',.035,i*0.09+R(0,.03))}};
+const sSqueal=()=>{tone(140,90,.15,'square',.05);tone(900,1500,.16,'sawtooth',.04,.05);tone(1400,800,.15,'sawtooth',.035,.21)};
 const sMove=()=>tone(520,300,.1,'triangle',.06);
 const sBadge=()=>[660,880,990,1320].forEach((f,i)=>tone(f,f,.12,'triangle',.1,i*.08));
 const MEL=[523,0,659,784,659,0,587,659,523,0,440,523,392,0,440,0,523,0,659,784,880,784,659,0,587,523,440,523,587,0,523,0];
@@ -464,8 +510,8 @@ function musicStop(){if(musicT){clearInterval(musicT);musicT=0}}
 /* ================= game state ================= */
 let state='title',paused=false,running=true,best=0,G;
 try{best=+localStorage.getItem('rosieBest')||0}catch(e){}
-function clearObjs(){if(G)for(const o of G.objs)scene.remove(o.m)}
-function newGame(){clearObjs();G={t:0,speed:9,dist:0,bonus:0,lives:3,y:0,vy:0,air:false,lane:1,x:0,inv:0,objs:[],next:30,streak:0,anim:0,shake:0,dustT:0}}
+function clearObjs(){if(G){for(const o of G.objs)scene.remove(o.m);for(const c of G.crit)scene.remove(c.m)}}
+function newGame(){clearObjs();G={t:0,speed:9,dist:0,bonus:0,lives:3,y:0,vy:0,air:false,lane:1,x:0,inv:0,objs:[],next:30,streak:0,anim:0,shake:0,dustT:0,crit:[],critT:2}}
 newGame();
 const score=()=>Math.floor(G.dist/3)+G.bonus;
 function pop(txt,col){const d=document.createElement('div');d.className='pop';d.textContent=txt;d.style.color=col;document.body.appendChild(d);setTimeout(()=>d.remove(),950)}
@@ -560,6 +606,58 @@ function spawn(){
   else addObj('rock',lane);
 }
 
+function addCrit(type,x,z,extra){
+  const md=type==='hen'?makeChicken():makeWarthog(extra.sc||1);
+  const c=Object.assign({type,x,z,m:md.g,md,state:'idle',vx:0,vz:0,hy:0,hv:0,ph:R(0,6),trig:R(-12,-8),rot:type==='hen'?R(0,6.28):0},extra);
+  c.m.scale.multiplyScalar(type==='hen'?1.6:1.3);c.m.rotation.y=c.rot;c.m.position.set(x,0,z);scene.add(c.m);G.crit.push(c);return c;
+}
+function spawnCritters(){
+  if(Math.random()<0.55){
+    const cx=R(-2.6,2.6),cz=SPAWNZ+R(-4,0),n=3+(Math.random()*3|0);
+    for(let i=0;i<n;i++)addCrit('hen',Math.max(-3.6,Math.min(3.6,cx+R(-1.6,1.6))),cz+R(-3,3),{});
+  }else{
+    const cx=R(-2.4,2.4),cz=SPAWNZ+R(-4,0),n=1+(Math.random()*3|0);
+    const lead=addCrit('hog',cx,cz,{sc:1,vz:-3.2});
+    for(let i=1;i<=n;i++)addCrit('hog',cx+R(-.5,.5),cz+i*1.1,{sc:R(.5,.6),vz:-3.2,trig:lead.trig+R(-1,1)});
+  }
+}
+function updateCritters(dt){
+  G.critT-=dt;if(G.critT<=0){spawnCritters();G.critT=R(3.5,8)}
+  for(const c of G.crit){
+    c.ph+=dt;
+    if(c.state==='idle'&&c.z>c.trig){
+      c.state='flee';let dir=Math.sign(c.x-G.x);if(Math.abs(c.x-G.x)<0.4)dir=Math.random()<.5?-1:1;
+      const fs=Math.max(1,G.speed/13);
+      if(c.type==='hen'){c.vx=dir*R(6,9)*fs;c.vz=-R(0,2.5);c.hv=R(3,5);if(Math.random()<0.6)sCluck();puff(c.x,0.4,c.z,'#ffffff',3,1.6,0.16,3,0.6)}
+      else{c.vx=dir*R(5.5,7.5)*fs*(c.md.g.scale.x<1?1.15:1);c.vz=-R(1,3);if(c.md.g.scale.x>1||Math.random()<.3)sSqueal()}
+    }
+    c.z+=(G.speed+c.vz)*dt;c.x+=c.vx*dt;
+    const md=c.md;
+    if(c.type==='hen'){
+      if(c.state==='idle'){
+        const pk=Math.sin(c.ph*3+c.rot*5);md.hd.rotation.x=pk>0.7?0.9:0;md.b.rotation.x=pk>0.7?0.25:0;
+        md.legs[0].rotation.x=md.legs[1].rotation.x=0;md.w[0].rotation.z=md.w[1].rotation.z=0;
+      }else{
+        c.hy+=c.hv*dt;c.hv-=22*dt;if(c.hy<=0){c.hy=0;c.hv=R(2.5,4.5)}
+        const f=Math.sin(c.ph*42)*1.0;md.w[0].rotation.z=-0.4-f*0.8;md.w[1].rotation.z=0.4+f*0.8;
+        const l=Math.sin(c.ph*30)*0.8;md.legs[0].rotation.x=l;md.legs[1].rotation.x=-l;
+        md.hd.rotation.x=-0.2;md.b.rotation.x=-0.15;
+        c.rot+=(Math.atan2(-Math.sign(c.vx),0.4)-c.rot)*Math.min(1,dt*10);
+      }
+    }else{
+      const fast=c.state==='flee',sp=fast?26:13,l=Math.sin(c.ph*sp)*(fast?0.75:0.45);
+      md.legs[0].rotation.x=l;md.legs[3].rotation.x=l;md.legs[1].rotation.x=-l;md.legs[2].rotation.x=-l;
+      md.b.position.y=Math.abs(Math.sin(c.ph*sp))*0.04;
+      md.tail.rotation.x=fast?Math.sin(c.ph*20)*0.12:2.5;md.tail.rotation.z=fast?0:Math.sin(c.ph*6)*0.3;
+      md.hd.rotation.x=fast?-0.1:Math.sin(c.ph*2)*0.1;
+      if(fast)c.rot+=(Math.atan2(-Math.sign(c.vx),0.5)-c.rot)*Math.min(1,dt*8);
+    }
+    c.m.rotation.y=c.rot;
+    c.m.position.set(c.x,terrainH(c.x,c.z)+c.hy,c.z);
+  }
+  G.crit=G.crit.filter(c=>{if(Math.abs(c.x)>22||c.z>12){scene.remove(c.m);return false}return true});
+}
+
 /* ================= hits / game over ================= */
 function hurt(msg){
   if(G.inv>0)return;
@@ -634,6 +732,7 @@ function update(dt){
   }
   G.objs=G.objs.filter(o=>{if(o.gone||o.z>12){scene.remove(o.m);return false}return true});
 
+  updateCritters(dt);
   for(const q of parts){q.m.position.x+=q.vx*dt;q.m.position.y+=q.vy*dt;q.m.position.z+=(q.vz+G.speed)*dt;q.vy-=q.grav*dt;q.life-=dt;
     const k=1-q.life/q.max;q.m.scale.setScalar(q.s*(1+k*1.5));q.m.material.opacity=Math.max(0,0.7*q.life/q.max)}
   for(let i=parts.length-1;i>=0;i--)if(parts[i].life<=0){scene.remove(parts[i].m);parts[i].m.material.dispose();parts.splice(i,1)}
