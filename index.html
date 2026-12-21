@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#f29a4a">
 <title>Luna's Run</title>
-<meta name="claude:search" content="A cheerful 3D mobile runner game about Luna, a soft plush-toy rhino trotting away from the camera along a dusty track through a realistic African savanna at golden hour. Tap to jump over rocks and leap for butterflies, and switch between three lanes to dodge menacing masked poachers. Chickens and warthogs scatter off the path as she approaches. Rolling grassland, acacia trees, termite mounds, distant mountains and a sunset sky, in the style of an endless runner like Temple Run.">
+<meta name="claude:search" content="A cheerful 3D mobile runner game about Luna, a soft plush-toy rhino trotting away from the camera along a dusty track through a realistic African savanna at golden hour. Tap to jump over rocks and leap for butterflies, and switch between three lanes to dodge menacing masked poachers. She can let off a green fart cloud that makes poachers sick. Chickens and warthogs scatter off the path as she approaches. Rolling grassland, acacia trees, termite mounds, distant mountains and a sunset sky, in the style of an endless runner like Temple Run.">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#f29a4a;touch-action:none;-webkit-user-select:none;user-select:none;font-family:Fredoka,"Trebuchet MS",Verdana,sans-serif}
@@ -23,6 +23,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .cb b{font-size:30px;line-height:.9}
 .cb.j{width:104px;height:104px;background:rgba(47,125,60,.78);font-size:20px}
 .cb:active{transform:scale(.93)}
+.fart{position:fixed;right:18px;bottom:112px;width:76px;height:76px;border-radius:50%;border:4px solid #fff3d6;color:#fff;font:700 17px Fredoka,sans-serif;display:none;align-items:center;justify-content:center;z-index:5;cursor:pointer;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 2px #222}
+.fart.ready{animation:fr 1s ease-in-out infinite}
+@keyframes fr{50%{box-shadow:0 0 18px 6px rgba(160,220,60,.9)}}
 .warn{position:fixed;z-index:4;width:0;height:0;border-left:20px solid transparent;border-right:20px solid transparent;border-bottom:34px solid #d62a1e;transform:translate(-50%,-50%);display:none;pointer-events:none;animation:bl .3s steps(2) infinite}
 .warn span{position:absolute;left:-6px;top:8px;width:12px;text-align:center;color:#fff;font:700 22px Fredoka,sans-serif}
 @keyframes bl{50%{opacity:.25}}
@@ -38,6 +41,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .pn summary{cursor:pointer;font-weight:700;text-align:center;padding:6px;min-height:28px}
 .pn .big{font-size:30px;font-weight:700;color:#2f7d3c}
 .go{font:700 22px Fredoka,sans-serif;background:#2f7d3c;color:#fff;border:3px solid #1d4f26;border-radius:14px;padding:10px 26px;margin-top:4px;cursor:pointer;min-height:48px}
+.go.qg{background:#b3261e;border-color:#7a1712;margin-left:8px}
 .hidden{display:none!important}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:700 22px Fredoka,sans-serif;z-index:20;background:#e98e46;text-align:center;padding:20px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -66,6 +70,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div class="cb" id="bR"><b>&gt;</b>RIGHT</div>
 </div>
 
+<div class="fart" id="bG">FART</div>
+
 <div class="warn" id="w0"><span>!</span></div>
 <div class="warn" id="w1"><span>!</span></div>
 <div class="warn" id="w2"><span>!</span></div>
@@ -81,6 +87,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
       <ul>
         <li><b>JUMP</b> (or tap or swipe up) to hop over rocks and leap for butterflies: +10 each, more for a streak.</li>
         <li><b>LEFT / RIGHT</b> (or swipe) to change lanes. Poachers are too tall to jump, so get out of their way! A flashing red <b>!</b> shows which lane they are coming down.</li>
+        <li><b>FART</b> (or swipe down, or F / Down arrow) when a poacher is coming: Luna lets rip a green cloud and any poacher who walks into it gets sick and keels over (+25). It recharges over a few seconds, and butterflies top it up faster.</li>
         <li>Grab a green ranger badge for an extra heart.</li>
         <li>Chickens and warthogs wander onto the path, but they scatter out of Luna's way.</li>
         <li>Keyboard: Space or Up = jump, Left / Right arrows = change lane, P = pause.</li>
@@ -96,6 +103,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
     <p class="big" id="oScore">0</p>
     <p id="oBest"></p>
     <button class="go" id="bAgain">PLAY AGAIN</button>
+    <button class="go qg" id="bQuit2">QUIT</button>
   </div>
 </div>
 
@@ -104,7 +112,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 </div>
 
 <div class="ov hidden" id="oQ">
-  <div class="pn"><h1>Game stopped</h1><p>Everything is switched off: 3D rendering, sound and timers. Luna is asleep.</p><button class="go" id="bReload">START AGAIN</button></div>
+  <div class="pn"><h1>Game stopped</h1><p>Everything is switched off: 3D rendering, sound and timers. Luna is asleep.</p><p id="qNote"></p><button class="go" id="bReload">START AGAIN</button></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -479,6 +487,13 @@ function puff(x,y,z,col,n,spd,size,grav,life){
   }
 }
 
+const gasCols=['#9ccc3c','#b5e655','#7fb02a','#c8e87a'];
+function gas(x,y,z,vx,vy,vz,size){
+  const m=new THREE.Sprite(new THREE.SpriteMaterial({map:dustTex,color:gasCols[Math.random()*4|0],transparent:true,depthWrite:false,opacity:.75}));
+  m.position.set(x,y,z);m.scale.setScalar(size);scene.add(m);
+  const life=R(1.8,2.8);parts.push({m,vx,vy,vz,life,max:life,grav:-0.3,s:size,stay:true});
+}
+
 /* ================= sound ================= */
 let AC=null,muted=false,musicT=0,musicStep=0;
 function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})}
@@ -496,6 +511,20 @@ const sWarn=()=>{tone(760,760,.07,'square',.05);tone(760,760,.07,'square',.05,.1
 const sGrowl=()=>{tone(110,70,.5,'sawtooth',.09);tone(116,72,.5,'sawtooth',.07,.02)};
 const sCluck=()=>{for(let i=0;i<3;i++){const f=R(650,980);tone(f,f*0.65,.07,'square',.035,i*0.09+R(0,.03))}};
 const sSqueal=()=>{tone(140,90,.15,'square',.05);tone(900,1500,.16,'sawtooth',.04,.05);tone(1400,800,.15,'sawtooth',.035,.21)};
+function sFart(){
+  if(muted||!AC||AC.state==='closed')return;
+  const t0=AC.currentTime,dur=R(0.7,1.0);
+  const o=AC.createOscillator(),lfo=AC.createOscillator(),lg=AC.createGain(),g=AC.createGain(),lp=AC.createBiquadFilter();
+  o.type='sawtooth';o.frequency.setValueAtTime(R(85,110),t0);o.frequency.linearRampToValueAtTime(R(55,70),t0+dur);
+  lfo.frequency.setValueAtTime(R(14,22),t0);lfo.frequency.linearRampToValueAtTime(8,t0+dur);lg.gain.value=28;lfo.connect(lg);lg.connect(o.frequency);
+  lp.type='lowpass';lp.frequency.value=520;lp.Q.value=6;
+  g.gain.setValueAtTime(0.001,t0);g.gain.exponentialRampToValueAtTime(0.35,t0+0.04);g.gain.setValueAtTime(0.3,t0+dur*0.6);g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
+  o.connect(lp);lp.connect(g);g.connect(AC.destination);o.start(t0);lfo.start(t0);o.stop(t0+dur+.05);lfo.stop(t0+dur+.05);
+  const nb=AC.createBuffer(1,AC.sampleRate*dur|0,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const ns=AC.createBufferSource(),bp=AC.createBiquadFilter(),ng=AC.createGain();ns.buffer=nb;bp.type='bandpass';bp.frequency.value=260;bp.Q.value=1.5;
+  ng.gain.setValueAtTime(0.12,t0);ng.gain.exponentialRampToValueAtTime(0.001,t0+dur);ns.connect(bp);bp.connect(ng);ng.connect(AC.destination);ns.start(t0);
+}
+const sSick=()=>{tone(320,110,.45,'sawtooth',.06,R(0,.1));tone(180,90,.25,'square',.04,.5)};
 const sMove=()=>tone(520,300,.1,'triangle',.06);
 const sBadge=()=>[660,880,990,1320].forEach((f,i)=>tone(f,f,.12,'triangle',.1,i*.08));
 const MEL=[523,0,659,784,659,0,587,659,523,0,440,523,392,0,440,0,523,0,659,784,880,784,659,0,587,523,440,523,587,0,523,0];
@@ -511,7 +540,7 @@ function musicStop(){if(musicT){clearInterval(musicT);musicT=0}}
 let state='title',paused=false,running=true,best=0,G;
 try{best=+localStorage.getItem('rosieBest')||0}catch(e){}
 function clearObjs(){if(G){for(const o of G.objs)scene.remove(o.m);for(const c of G.crit)scene.remove(c.m)}}
-function newGame(){clearObjs();G={t:0,speed:9,dist:0,bonus:0,lives:3,y:0,vy:0,air:false,lane:1,x:0,inv:0,objs:[],next:30,streak:0,anim:0,shake:0,dustT:0,crit:[],critT:2}}
+function newGame(){clearObjs();G={t:0,speed:9,dist:0,bonus:0,lives:3,y:0,vy:0,air:false,lane:1,x:0,inv:0,objs:[],next:30,streak:0,anim:0,shake:0,dustT:0,crit:[],critT:2,gas:1,cloud:0}}
 newGame();
 const score=()=>Math.floor(G.dist/3)+G.bonus;
 function pop(txt,col){const d=document.createElement('div');d.className='pop';d.textContent=txt;d.style.color=col;document.body.appendChild(d);setTimeout(()=>d.remove(),950)}
@@ -528,15 +557,23 @@ $('tBest').textContent=best?'Best score: '+best:'';
 
 /* ================= controls ================= */
 function jump(){if(state!=='play'||paused||G.air)return;G.air=true;G.vy=9.2;sJump()}
+function fart(){
+  if(state!=='play'||paused||G.gas<1)return;
+  G.gas=0;G.cloud=2.6;sFart();pop('PFFFRRT!','#b5e655');
+  G.squash=0.5;
+  for(let i=0;i<34;i++)gas(G.x+R(-.5,.5),R(0.6,1.6),R(0.4,1.4),R(-2.5,2.5),R(0.2,1.2),R(-9,-2),R(1.6,2.6));
+  for(const c of G.crit)if(c.state==='idle'&&c.z>-30)c.trig=-99;
+}
 function move(d){if(state!=='play'||paused)return;const n=Math.max(0,Math.min(2,G.lane+d));if(n!==G.lane){G.lane=n;sMove()}}
 function press(el,fn){el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn()})}
-press($('bJ'),jump);press($('bL'),()=>move(-1));press($('bR'),()=>move(1));
+press($('bJ'),jump);press($('bG'),fart);press($('bL'),()=>move(-1));press($('bR'),()=>move(1));
 let sx=0,sy=0,st=0;
 cv.addEventListener('pointerdown',e=>{e.preventDefault();sx=e.clientX;sy=e.clientY;st=1});
 cv.addEventListener('pointermove',e=>{
   if(!st)return;const dx=e.clientX-sx,dy=e.clientY-sy;
   if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){move(dx>0?1:-1);st=0}
   else if(dy<-40){jump();st=0}
+  else if(dy>40){fart();st=0}
 });
 cv.addEventListener('pointerup',()=>{if(st)jump();st=0});
 addEventListener('keydown',e=>{
@@ -545,8 +582,9 @@ addEventListener('keydown',e=>{
   else if(c==='ArrowLeft'||c==='KeyA'){e.preventDefault();move(-1)}
   else if(c==='ArrowRight'||c==='KeyD'){e.preventDefault();move(1)}
   else if(c==='KeyP')togglePause();
+  else if(c==='KeyF'||c==='ArrowDown'||c==='KeyS'){e.preventDefault();fart()}
 });
-function showPlay(on){$('ctrls').style.display=on?'flex':'none';$('hud').classList.toggle('hidden',!on)}
+function showPlay(on){$('ctrls').style.display=on?'flex':'none';$('bG').style.display=on?'flex':'none';$('hud').classList.toggle('hidden',!on)}
 function start(){
   ac();newGame();state='play';paused=false;hudKey='';
   ['oT','oO','oPause'].forEach(i=>$(i).classList.add('hidden'));
@@ -564,7 +602,8 @@ $('bF').addEventListener('click',async()=>{
   }catch(e){}
 });
 document.addEventListener('fullscreenchange',()=>{$('bF').textContent=document.fullscreenElement?'EXIT FULL':'FULLSCREEN'});
-$('bQ').addEventListener('click',()=>{
+function quitAll(){
+  if(state==='quit')return;
   running=false;state='quit';renderer.setAnimationLoop(null);musicStop();showPlay(false);
   for(let i=0;i<3;i++)$('w'+i).style.display='none';
   try{if(AC)AC.close()}catch(e){}
@@ -572,6 +611,12 @@ $('bQ').addEventListener('click',()=>{
   ['oT','oO','oPause'].forEach(i=>$(i).classList.add('hidden'));$('oQ').classList.remove('hidden');
   try{renderer.dispose();renderer.forceContextLoss()}catch(e){}
   cv.style.display='none';
+}
+$('bQ').addEventListener('click',quitAll);
+$('bQuit2').addEventListener('click',()=>{
+  quitAll();
+  try{window.close()}catch(e){}
+  setTimeout(()=>{$('qNote').textContent='Your browser does not let the page close itself, so you can close this tab or app now.'},400);
 });
 $('bReload').addEventListener('click',()=>location.reload());
 
@@ -701,15 +746,26 @@ function update(dt){
   ears[0].rotation.x=Math.sin(G.t*5)*0.18;ears[1].rotation.x=Math.sin(G.t*5+1)*0.18;
   G.inv=Math.max(0,G.inv-dt);luna.visible=!(G.inv>0&&Math.floor(G.inv*12)%2);
   G.shake=Math.max(0,G.shake-dt);
+  if(play){G.gas=Math.min(1,G.gas+dt/6);G.cloud=Math.max(0,G.cloud-dt)}
+  if(G.squash>0){G.squash=Math.max(0,G.squash-dt);const q=Math.sin(G.squash/0.5*Math.PI);lB.scale.set(1+q*0.08,1-q*0.1,1+q*0.05);tail.rotation.x=-1.2*q}else{lB.scale.set(1,1,1);tail.rotation.x=0}
+  if(play){const b=$('bG'),pc=Math.round(G.gas*100);
+    if(b._pc!==pc){b._pc=pc;b.style.background=`linear-gradient(to top,rgba(120,175,40,.92) ${pc}%,rgba(70,70,70,.65) ${pc}%)`;b.classList.toggle('ready',pc>=100)}}
   G.dustT-=dt;if(!G.air&&G.dustT<=0){G.dustT=play?0.09:0.18;puff(G.x+R(-.4,.4),0.1,0.6,'#c99868',1,0.6,0.5,0,R(.5,.9))}
 
   // objects
   const warn=[false,false,false];
   for(const o of G.objs){
     if(o.type==='poacher'){
-      o.z+=(G.speed+o.extra)*dt;o.ph+=dt*9;
-      const s=Math.sin(o.ph);o.p.legsP[0].rotation.x=s*0.6;o.p.legsP[1].rotation.x=-s*0.6;o.p.up.position.y=Math.abs(s)*0.05;o.p.up.rotation.y=s*0.06;
-      if(o.z<-55)warn[o.lane]=true;
+      o.z+=(o.sick!==undefined?G.speed:G.speed+o.extra)*dt;o.ph+=dt*9;
+      const s=o.sick!==undefined?0:Math.sin(o.ph);o.p.legsP[0].rotation.x=s*0.6;o.p.legsP[1].rotation.x=-s*0.6;o.p.up.position.y=Math.abs(s)*0.05;o.p.up.rotation.y=s*0.06;
+      if(o.sick!==undefined){
+        o.sick+=dt;const k=Math.min(1,o.sick/0.35);
+        o.p.up.rotation.x=0.75*k;o.p.up.rotation.y=Math.sin(o.sick*14)*0.15*(1-Math.min(1,o.sick));
+        o.p.legsP[0].rotation.x=o.p.legsP[1].rotation.x=0;
+        if(o.sick>0.8){const f=Math.min(1,(o.sick-0.8)/0.35);o.m.rotation.z=o.fallDir*1.45*f;o.m.position.x=LANES[o.lane]+o.fallDir*0.9*f}
+        if(o.cloud){o.cloud.material.opacity=Math.max(0,0.8-o.sick*0.25);o.cloud.position.y=2.6+Math.sin(o.sick*4)*0.1}
+      }
+      if(o.z<-55&&o.sick===undefined)warn[o.lane]=true;
       if(!o.growled&&o.z>-40){o.growled=true;if(play)sGrowl()}
     }else if(o.type==='bf'){
       o.z+=(G.speed-1.5)*dt;o.ph+=dt;const f=Math.sin(G.t*22+o.ph*5)*1.0;o.w[0].rotation.z=-f;o.w[1].rotation.z=-f;
@@ -720,10 +776,19 @@ function update(dt){
     if(!play||o.done)continue;
     const same=Math.abs(G.x-LANES[o.lane])<1.2;
     if(o.type==='rock'){if(same&&Math.abs(o.z)<1.3&&G.y<0.6*o.sz){o.done=true;hurt('Ouch!')}}
-    else if(o.type==='poacher'){if(same&&Math.abs(o.z)<1.2){o.done=true;hurt('Run, Luna!')}}
+    else if(o.type==='poacher'){
+      if(G.cloud>0&&o.z>-15&&o.z<1.5&&Math.abs(LANES[o.lane]-G.x)<3.6){
+        o.done=true;o.sick=0;o.fallDir=LANES[o.lane]>=G.x?1:-1;if(LANES[o.lane]===G.x)o.fallDir=Math.random()<.5?-1:1;
+        G.bonus+=25;sSick();pop(['Eeuw! +25','Ugh! +25','Bleugh! +25','Gassed! +25'][Math.random()*4|0],'#b5e655');
+        const cl=new THREE.Sprite(new THREE.SpriteMaterial({map:dustTex,color:'#9ccc3c',transparent:true,depthWrite:false,opacity:.8}));
+        cl.position.set(0,2.6,0);cl.scale.setScalar(1.4);o.m.add(cl);o.cloud=cl;
+        for(let i=0;i<6;i++)gas(LANES[o.lane]+R(-.5,.5),R(1.5,2.5),o.z,R(-1,1),R(0,.6),R(-1,1),R(0.8,1.4));
+      }
+      else if(same&&Math.abs(o.z)<1.2){o.done=true;hurt('Run, Luna!')}
+    }
     else if(o.type==='bf'){
       if(same&&Math.abs(o.z+1)<1.4&&Math.abs(o.m.position.y-(G.y+1.5))<0.95){
-        o.done=o.gone=true;G.streak++;const pts=10*Math.min(G.streak,5);G.bonus+=pts;sCatch();
+        o.done=o.gone=true;G.streak++;const pts=10*Math.min(G.streak,5);G.bonus+=pts;sCatch();G.gas=Math.min(1,G.gas+0.2);
         puff(o.m.position.x,o.m.position.y,o.z,'#ffe14d',10,2.5,0.35,2,0.6);pop('+'+pts+(G.streak>1?'  x'+Math.min(G.streak,5):''),'#ffe14d');
       }else if(o.z>2){o.done=true;G.streak=0}
     }else if(o.type==='badge'){
@@ -733,7 +798,7 @@ function update(dt){
   G.objs=G.objs.filter(o=>{if(o.gone||o.z>12){scene.remove(o.m);return false}return true});
 
   updateCritters(dt);
-  for(const q of parts){q.m.position.x+=q.vx*dt;q.m.position.y+=q.vy*dt;q.m.position.z+=(q.vz+G.speed)*dt;q.vy-=q.grav*dt;q.life-=dt;
+  for(const q of parts){q.m.position.x+=q.vx*dt;q.m.position.y+=q.vy*dt;q.m.position.z+=(q.vz+(q.stay?0:G.speed))*dt;if(q.stay){q.vx*=1-dt*1.2;q.vz*=1-dt*1.2}q.vy-=q.grav*dt;q.life-=dt;
     const k=1-q.life/q.max;q.m.scale.setScalar(q.s*(1+k*1.5));q.m.material.opacity=Math.max(0,0.7*q.life/q.max)}
   for(let i=parts.length-1;i>=0;i--)if(parts[i].life<=0){scene.remove(parts[i].m);parts[i].m.material.dispose();parts.splice(i,1)}
 
